@@ -19,6 +19,7 @@ package org.apache.activemq.broker.jmx;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -35,6 +36,7 @@ import org.apache.activemq.broker.region.Subscription;
 import org.apache.activemq.command.*;
 import org.apache.activemq.network.NetworkConnector;
 import org.apache.activemq.util.BrokerSupport;
+import org.apache.activemq.util.URISupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -370,6 +372,8 @@ public class BrokerView implements BrokerViewMBean {
 
     @Override
     public String addConnector(String discoveryAddress) throws Exception {
+        // Verify VM transport is not used
+        validateAllowedUrl(discoveryAddress);
         TransportConnector connector = brokerService.addConnector(discoveryAddress);
         if (connector == null) {
             throw new NoSuchElementException("Not connector matched the given name: " + discoveryAddress);
@@ -380,6 +384,8 @@ public class BrokerView implements BrokerViewMBean {
 
     @Override
     public String addNetworkConnector(String discoveryAddress) throws Exception {
+        // Verify VM transport is not used
+        validateAllowedUrl(discoveryAddress);
         NetworkConnector connector = brokerService.addNetworkConnector(discoveryAddress);
         if (connector == null) {
             throw new NoSuchElementException("Not connector matched the given name: " + discoveryAddress);
@@ -540,5 +546,75 @@ public class BrokerView implements BrokerViewMBean {
         }
 
         return context;
+    }
+
+    private static void validateAllowedUrl(String uriString) throws URISyntaxException {
+        validateAllowedUri(new URI(uriString), 0);
+    }
+
+    // Validate the URI does not contain VM transport
+    private static void validateAllowedUri(URI uri, int depth) throws URISyntaxException {
+        // Don't allow more than 5 nested URIs to prevent blowing the stack
+        // If we are greater than 4 then this is the 5th level of composite
+        if (depth > 4) {
+            throw new IllegalArgumentException("URI can't contain more than 5 nested composite URIs");
+        }
+
+        // First check the main URI scheme
+        validateAllowedScheme(uri.getScheme());
+
+        // If composite, iterate and check each of the composite URIs
+        if (isCompositeOrNestedURI(uri)) {
+            URISupport.CompositeData data = URISupport.parseComposite(uri);
+            depth++;
+            for (URI component : data.getComponents()) {
+                // Each URI could be a nested composite URI so call validateAllowedUri()
+                // to validate it. This check if composite first so we don't add to
+                // the recursive stack depth if there's a lot of URIs that are not composite
+                if (isCompositeOrNestedURI(component)) {
+                    validateAllowedUri(component, depth);
+                } else {
+                    validateAllowedScheme(component.getScheme());
+                }
+            }
+        }
+    }
+
+    // The composite transports and discovery agents parse the scheme specific part of
+    // their URI into nested URIs whether or not it is wrapped in parentheses, so
+    // static:vm://localhost and failover://vm://localhost must be checked like
+    // static:(vm://localhost)
+    private static boolean isCompositeOrNestedURI(URI uri) {
+        if (URISupport.isCompositeURI(uri)) {
+            return true;
+        }
+
+        String ssp = URISupport.stripPrefix(uri.getRawSchemeSpecificPart().trim(), "//").trim();
+        int colon = ssp.indexOf(':');
+        if (colon <= 0 || colon == ssp.length() - 1 || !isValidScheme(ssp.substring(0, colon))) {
+            return false;
+        }
+
+        // A digit after the colon is the port of a host:port authority such as
+        // tcp://localhost:61616 rather than the start of a nested URI
+        return uri.isOpaque() || !Character.isDigit(ssp.charAt(colon + 1));
+    }
+
+    private static boolean isValidScheme(String scheme) {
+        for (int i = 0; i < scheme.length(); i++) {
+            char c = scheme.charAt(i);
+            boolean alpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+            if (!alpha && (i == 0 || !((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.'))) {
+                return false;
+            }
+        }
+        return scheme.length() > 0;
+    }
+
+    // We don't allow VM transport scheme to be used
+    private static void validateAllowedScheme(String scheme) {
+        if ("vm".equalsIgnoreCase(scheme)) {
+            throw new IllegalArgumentException("VM scheme is not allowed");
+        }
     }
 }
