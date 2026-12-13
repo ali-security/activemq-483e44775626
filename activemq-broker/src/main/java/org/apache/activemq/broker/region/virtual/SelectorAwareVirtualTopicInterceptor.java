@@ -27,6 +27,7 @@ import org.apache.activemq.filter.NonCachedMessageEvaluationContext;
 import org.apache.activemq.plugin.SubQueueSelectorCacheBroker;
 import org.apache.activemq.selector.SelectorParser;
 import org.apache.activemq.util.LRUCache;
+import org.apache.activemq.util.MessageFormatSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,7 +83,7 @@ public class SelectorAwareVirtualTopicInterceptor extends VirtualTopicIntercepto
                 for (String selector : selectors) {
                     try {
                         final BooleanExpression expression = getExpression(selector);
-                        matches = expression.matches(msgContext);
+                        matches = MessageFormatSupport.matches(expression, msgContext);
                         if (matches) {
                             return true;
                         }

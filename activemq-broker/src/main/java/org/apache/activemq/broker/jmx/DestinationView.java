@@ -55,6 +55,7 @@ import org.apache.activemq.filter.BooleanExpression;
 import org.apache.activemq.filter.NonCachedMessageEvaluationContext;
 import org.apache.activemq.selector.SelectorParser;
 import org.apache.activemq.store.MessageStore;
+import org.apache.activemq.util.MessageFormatSupport;
 import org.apache.activemq.util.URISupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -225,7 +226,7 @@ public class DestinationView implements DestinationViewMBean {
                     c.add(OpenTypeSupport.convert(messages[i]));
                 } else {
                     ctx.setMessageReference(messages[i]);
-                    if (selectorExpression.matches(ctx)) {
+                    if (MessageFormatSupport.matches(selectorExpression, ctx)) {
                         c.add(OpenTypeSupport.convert(messages[i]));
                     }
                 }
@@ -269,7 +270,7 @@ public class DestinationView implements DestinationViewMBean {
                     answer.add(message);
                 } else {
                     ctx.setMessageReference(message);
-                    if (selectorExpression.matches(ctx)) {
+                    if (MessageFormatSupport.matches(selectorExpression, ctx)) {
                         answer.add(message);
                     }
                 }
@@ -308,7 +309,7 @@ public class DestinationView implements DestinationViewMBean {
                     rc.put(new CompositeDataSupport(ct, factory.getFields(messages[i])));
                 } else {
                     ctx.setMessageReference(messages[i]);
-                    if (selectorExpression.matches(ctx)) {
+                    if (MessageFormatSupport.matches(selectorExpression, ctx)) {
                         rc.put(new CompositeDataSupport(ct, factory.getFields(messages[i])));
                     }
                 }

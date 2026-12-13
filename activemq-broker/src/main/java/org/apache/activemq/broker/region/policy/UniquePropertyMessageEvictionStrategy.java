@@ -17,6 +17,7 @@
 package org.apache.activemq.broker.region.policy;
 
 import org.apache.activemq.broker.region.MessageReference;
+import org.apache.activemq.util.MessageFormatSupport;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -51,6 +52,9 @@ public class UniquePropertyMessageEvictionStrategy extends MessageEvictionStrate
 
         for (int i = 0; iter.hasNext(); i++) {
             MessageReference reference = (MessageReference) iter.next();
+            if (propertyName != null) {
+                MessageFormatSupport.validateMarshalledProperties(reference.getMessage());
+            }
             if (propertyName != null && reference.getMessage().getProperty(propertyName) != null) {
                 Object key = reference.getMessage().getProperty(propertyName);
                 if (pivots.containsKey(key)) {

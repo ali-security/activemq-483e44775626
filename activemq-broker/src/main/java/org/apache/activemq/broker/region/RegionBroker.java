@@ -73,6 +73,7 @@ import org.apache.activemq.util.BrokerSupport;
 import org.apache.activemq.util.IdGenerator;
 import org.apache.activemq.util.InetAddressUtil;
 import org.apache.activemq.util.LongSequenceGenerator;
+import org.apache.activemq.util.MessageFormatSupport;
 import org.apache.activemq.util.ServiceStopper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -751,6 +752,10 @@ public class RegionBroker extends EmptyBroker {
                                 LOG.debug("Not re-adding to DLQ: {}, dest: {}", message.getMessageId(), message.getDestination());
                                 return false;
                             }
+
+                            // the properties of the dead letter copy are stamped below so make sure
+                            // they can be unmarshaled before that happens
+                            MessageFormatSupport.validateMarshalledProperties(message);
 
                             // message may be inflight to other subscriptions so do not modify
                             message = message.copy();

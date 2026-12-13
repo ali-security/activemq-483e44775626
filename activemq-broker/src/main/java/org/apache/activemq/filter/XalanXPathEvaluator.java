@@ -18,6 +18,8 @@ package org.apache.activemq.filter;
 
 import org.apache.activemq.command.Message;
 import org.apache.activemq.util.ByteArrayInputStream;
+import org.apache.activemq.util.JMSExceptionSupport;
+import org.apache.activemq.util.MessageFormatSupport;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 
@@ -28,6 +30,7 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
+import java.io.IOException;
 import java.io.StringReader;
 
 public class XalanXPathEvaluator implements XPathExpression.XPathEvaluator {
@@ -48,6 +51,12 @@ public class XalanXPathEvaluator implements XPathExpression.XPathEvaluator {
 
     public boolean evaluate(Message message) throws JMSException {
         if (message instanceof TextMessage) {
+            try {
+                // validate the body before it is unmarshaled
+                MessageFormatSupport.validateMarshalledContent(message);
+            } catch (IOException e) {
+                throw JMSExceptionSupport.create(e);
+            }
             String text = ((TextMessage)message).getText();
             return evaluate(text);
         } else if (message instanceof BytesMessage) {

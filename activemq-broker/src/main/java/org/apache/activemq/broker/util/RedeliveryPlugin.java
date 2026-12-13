@@ -34,6 +34,7 @@ import org.apache.activemq.command.ActiveMQTopic;
 import org.apache.activemq.command.Message;
 import org.apache.activemq.command.ProducerInfo;
 import org.apache.activemq.filter.AnyDestination;
+import org.apache.activemq.util.MessageFormatSupport;
 import org.apache.activemq.state.ProducerState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -175,6 +176,9 @@ public class RedeliveryPlugin extends BrokerPluginSupport {
             });
         }
         final Message old = messageReference.getMessage();
+        // the properties of the redelivery copy are updated below so make sure
+        // they can be unmarshaled before that happens
+        MessageFormatSupport.validateMarshalledProperties(old);
         Message message = old.copy();
 
         message.setTransactionId(null);
